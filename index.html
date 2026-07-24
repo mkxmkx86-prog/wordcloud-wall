@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>即時文字雲</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode@1/build/qrcode.min.js"></script>
 <style>
   :root {
     --bg: #0f172a;
@@ -129,6 +129,50 @@
     border-radius: 10px;
     padding: 10px 20px;
   }
+  #adminToggle {
+    position: fixed;
+    right: 16px;
+    bottom: 82px;
+    background: var(--panel);
+    color: var(--muted);
+    border: 1px solid var(--muted);
+    border-radius: 50%;
+    width: 56px;
+    height: 56px;
+    font-size: 1.2rem;
+    box-shadow: 0 6px 20px rgba(0,0,0,.4);
+  }
+  #adminPanel {
+    position: fixed;
+    inset: 0;
+    background: rgba(15,23,42,.9);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    flex-direction: column;
+    gap: 14px;
+  }
+  #adminPanel.show { display: flex; }
+  #adminPanel .box {
+    background: var(--panel);
+    padding: 24px;
+    border-radius: 16px;
+    width: 90%;
+    max-width: 320px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  #adminPassword {
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: none;
+    font-size: 1rem;
+  }
+  .btn-danger { background: #ef4444; color: #fff; }
+  .btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--muted); }
+  #adminMsg { font-size: .85rem; color: #fca5a5; min-height: 1.2em; }
 </style>
 </head>
 <body>
@@ -158,6 +202,17 @@
     <canvas id="qrCanvas"></canvas>
     <div id="qrUrl"></div>
     <button id="qrClose">關閉</button>
+  </div>
+
+  <button id="adminToggle" title="管理員清除">🔒</button>
+  <div id="adminPanel">
+    <div class="box">
+      <strong>管理員清除文字雲</strong>
+      <input type="password" id="adminPassword" placeholder="請輸入管理密碼" autocomplete="off">
+      <div id="adminMsg"></div>
+      <button id="adminClear" class="btn-danger">清除全部詞彙</button>
+      <button id="adminCancel" class="btn-secondary">取消</button>
+    </div>
   </div>
 
 <script>
@@ -306,6 +361,41 @@ qrToggle.addEventListener('click', () => {
   qrPanel.classList.add('show');
 });
 qrClose.addEventListener('click', () => qrPanel.classList.remove('show'));
+
+// ---- Admin clear ----
+const adminToggle = document.getElementById('adminToggle');
+const adminPanel = document.getElementById('adminPanel');
+const adminPassword = document.getElementById('adminPassword');
+const adminMsg = document.getElementById('adminMsg');
+const adminClear = document.getElementById('adminClear');
+const adminCancel = document.getElementById('adminCancel');
+
+adminToggle.addEventListener('click', () => {
+  adminPassword.value = '';
+  adminMsg.textContent = '';
+  adminPanel.classList.add('show');
+  adminPassword.focus();
+});
+adminCancel.addEventListener('click', () => adminPanel.classList.remove('show'));
+
+adminClear.addEventListener('click', async () => {
+  const passcode = adminPassword.value;
+  if (!passcode) return;
+  adminMsg.textContent = '處理中…';
+  const { data, error } = await sb.rpc('clear_wordcloud', { passcode });
+  if (error) {
+    adminMsg.textContent = '發生錯誤，請再試一次';
+    console.error(error);
+    return;
+  }
+  if (data === true) {
+    counts = {};
+    drawCloud();
+    adminPanel.classList.remove('show');
+  } else {
+    adminMsg.textContent = '密碼錯誤';
+  }
+});
 
 // ---- Init ----
 resizeCanvas();
